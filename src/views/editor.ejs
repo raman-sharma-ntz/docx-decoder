@@ -1,0 +1,23 @@
+<div class="max-w-3xl mx-auto mt-8">
+    <h2 class="text-xl font-semibold mb-4">Edit & Track Changes</h2>
+    <textarea id="text" class="w-full h-96 border p-2 rounded bg-white"><%- html %></textarea>
+    <div class="mt-4 flex gap-4">
+        <button id="saveBtn" class="bg-blue-600 text-white px-4 py-2 rounded">Save (Track Changes)</button>
+        <a id="dl" class="bg-green-600 text-white px-4 py-2 rounded hidden">Download</a>
+    </div>
+</div>
+
+<script>
+    document.getElementById('saveBtn').onclick = async () => {
+        const html = document.getElementById('text').value;
+        const res = await fetch('/save/<%= id %>', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ html })
+        });
+        const r = await res.json();
+        if (r.ok) {
+            const a = document.getElementById('dl');
+            a.href = r.download; a.classList.remove('hidden');
+            alert("Saved! Open downloaded file in Word and view Track Changes.");
+        }
+    }
+</script>
