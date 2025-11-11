@@ -14,7 +14,9 @@
     "@types/express": "^5.0.5",
     "@types/express-ejs-layouts": "^2.5.4",
     "@types/express-fileupload": "^1.5.1",
-    "@types/multer": "^2.0.0"
+    "@types/express-session": "^1.18.2",
+    "@types/multer": "^2.0.0",
+    "@types/session-file-store": "^1.2.6"
   },
   "peerDependencies": {
     "typescript": "^5.9.3"
@@ -29,10 +31,13 @@
     "express": "^5.1.0",
     "express-ejs-layouts": "^2.5.1",
     "express-fileupload": "^1.5.2",
+    "express-session": "^1.18.2",
     "fs-extra": "^11.3.2",
     "mammoth": "^1.11.0",
     "multer": "^2.0.2",
+    "session-file-store": "^1.5.0",
     "tailwindcss": "^4.1.17",
+    "xmlbuilder2": "^4.0.0",
     "zod": "^4.1.12"
   }
 }

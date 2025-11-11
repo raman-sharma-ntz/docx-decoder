@@ -1,23 +1,571 @@
-<div class="max-w-3xl mx-auto mt-8">
-    <h2 class="text-xl font-semibold mb-4">Edit & Track Changes</h2>
-    <textarea id="text" class="w-full h-96 border p-2 rounded bg-white"><%- html %></textarea>
-    <div class="mt-4 flex gap-4">
-        <button id="saveBtn" class="bg-blue-600 text-white px-4 py-2 rounded">Save (Track Changes)</button>
-        <a id="dl" class="bg-green-600 text-white px-4 py-2 rounded hidden">Download</a>
+<div class="max-w-4xl mx-auto mt-8">
+  <h2 class="text-2xl font-bold mb-4">Edit Document (Track Changes Enabled)</h2>
+
+  <div class="flex gap-4 mb-4">
+    <button
+      id="toggleTrack"
+      class="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 transition-colors"
+    >
+      Show Edits
+    </button>
+
+    <button
+      id="showVersions"
+      class="bg-gray-700 text-white px-4 py-2 rounded hover:bg-gray-800 transition-colors"
+    >
+      Versions
+    </button>
+
+    <button
+      id="saveBtn"
+      class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition-colors"
+    >
+      Save (Track Changes)
+    </button>
+
+    <a
+      id="dl"
+      class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 transition-colors hidden no-underline inline-flex items-center"
+    >
+      Download DOCX
+    </a>
+  </div>
+
+  <!-- Diff Mode Indicator -->
+  <div
+    id="diffIndicator"
+    class="hidden bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-2 rounded mb-4"
+  >
+    <strong>Diff View Active:</strong>
+    <span class="diff-removed">Red text shows deletions</span>,
+    <span class="diff-added">Green text shows additions</span>
+  </div>
+
+  <div
+    id="editorWrapper"
+    class="border rounded p-3 bg-white min-h-96 shadow-sm"
+  >
+    <div
+      id="editor"
+      contenteditable="true"
+      class="prose max-w-none min-h-96 p-4 focus:outline-none focus:ring-2 focus:ring-blue-300 rounded"
+    >
+      <%- html %>
     </div>
+  </div>
 </div>
 
+<!-- Version History Modal -->
+<div
+  id="versionsModal"
+  class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+>
+  <div class="bg-white rounded-lg p-6 w-full max-w-2xl mx-4 shadow-xl">
+    <div class="flex justify-between items-center mb-4">
+      <h3 class="text-xl font-semibold">Version History</h3>
+      <button
+        onclick="closeVersions()"
+        class="text-gray-500 hover:text-gray-700 text-2xl"
+      >
+        &times;
+      </button>
+    </div>
+    <div class="max-h-96 overflow-y-auto">
+      <ul id="versionList" class="space-y-2"></ul>
+    </div>
+    <div class="mt-4 flex justify-end">
+      <button
+        onclick="closeVersions()"
+        class="bg-gray-600 text-white px-4 py-2 rounded hover:bg-gray-700 transition-colors"
+      >
+        Close
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Loading Spinner -->
+<div
+  id="loadingSpinner"
+  class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+>
+  <div class="bg-white rounded-lg p-6 flex items-center gap-3">
+    <div
+      class="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"
+    ></div>
+    <span>Processing...</span>
+  </div>
+</div>
+
+<style>
+  /* DIFF STYLES - IMPROVED FOR BETTER VISIBILITY */
+  .diff-removed {
+    background-color: #ffebee !important;
+    color: #c62828 !important;
+    text-decoration: line-through !important;
+    padding: 2px 6px !important;
+    margin: 0 2px !important;
+    border-radius: 4px !important;
+    border: 2px solid #ffcdd2 !important;
+    font-weight: 500 !important;
+  }
+
+  .diff-added {
+    background-color: #e8f5e8 !important;
+    color: #2e7d32 !important;
+    padding: 2px 6px !important;
+    margin: 0 2px !important;
+    border-radius: 4px !important;
+    border: 2px solid #c8e6c9 !important;
+    font-weight: 600 !important;
+    text-decoration: none !important;
+  }
+
+  /* Ensure styles work in the editor */
+  #editor .diff-removed,
+  #editor .diff-added {
+    display: inline !important;
+    line-height: inherit !important;
+  }
+
+  .prose {
+    line-height: 1.7;
+  }
+
+  .prose p {
+    margin-bottom: 1.2em;
+  }
+
+  .prose h1,
+  .prose h2,
+  .prose h3,
+  .prose h4 {
+    margin-top: 1.8em;
+    margin-bottom: 0.8em;
+    font-weight: bold;
+  }
+
+  .prose h1 {
+    font-size: 2.2em;
+    border-bottom: 2px solid #e5e7eb;
+    padding-bottom: 0.3em;
+  }
+  .prose h2 {
+    font-size: 1.8em;
+    border-bottom: 1px solid #e5e7eb;
+    padding-bottom: 0.2em;
+  }
+  .prose h3 {
+    font-size: 1.4em;
+  }
+  .prose h4 {
+    font-size: 1.2em;
+  }
+
+  .prose ul,
+  .prose ol {
+    margin-bottom: 1.2em;
+    padding-left: 1.5em;
+  }
+
+  .prose li {
+    margin-bottom: 0.5em;
+  }
+
+  .prose table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 1.2em;
+  }
+
+  .prose th,
+  .prose td {
+    border: 1px solid #d1d5db;
+    padding: 0.75em;
+    text-align: left;
+  }
+
+  .prose th {
+    background-color: #f9fafb;
+    font-weight: 600;
+  }
+
+  .prose img {
+    max-width: 100%;
+    height: auto;
+    margin: 1em 0;
+    border-radius: 4px;
+  }
+
+  .prose blockquote {
+    border-left: 4px solid #e5e7eb;
+    padding-left: 1em;
+    margin: 1.5em 0;
+    font-style: italic;
+    color: #6b7280;
+  }
+</style>
+
 <script>
-    document.getElementById('saveBtn').onclick = async () => {
-        const html = document.getElementById('text').value;
-        const res = await fetch('/save/<%= id %>', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ html })
-        });
-        const r = await res.json();
-        if (r.ok) {
-            const a = document.getElementById('dl');
-            a.href = r.download; a.classList.remove('hidden');
-            alert("Saved! Open downloaded file in Word and view Track Changes.");
+  let trackVisible = false;
+  let isProcessing = false;
+  const DOC_ID = "<%= id %>";
+
+  // Store the original HTML from server and current clean HTML
+  let originalHTML = document.getElementById("editor").innerHTML;
+  let currentCleanHTML = originalHTML;
+
+  // Utility functions
+  function showLoading() {
+    document.getElementById("loadingSpinner").classList.remove("hidden");
+    isProcessing = true;
+    document.querySelectorAll("button").forEach((btn) => (btn.disabled = true));
+  }
+
+  function hideLoading() {
+    document.getElementById("loadingSpinner").classList.add("hidden");
+    isProcessing = false;
+    document
+      .querySelectorAll("button")
+      .forEach((btn) => (btn.disabled = false));
+  }
+
+  function showNotification(message, type = "success") {
+    // Remove any existing notifications
+    document
+      .querySelectorAll('[class*="fixed top-4 right-4"]')
+      .forEach((el) => el.remove());
+
+    const notification = document.createElement("div");
+    notification.className = `fixed top-4 right-4 p-4 rounded-lg shadow-lg z-50 border-l-4 ${
+      type === "error"
+        ? "bg-red-50 border-red-500 text-red-700"
+        : type === "info"
+        ? "bg-blue-50 border-blue-500 text-blue-700"
+        : "bg-green-50 border-green-500 text-green-700"
+    }`;
+    notification.innerHTML = `
+      <div class="flex items-center">
+        <span class="font-medium">${message}</span>
+      </div>
+    `;
+    document.body.appendChild(notification);
+
+    setTimeout(() => {
+      if (notification.parentNode) {
+        notification.remove();
+      }
+    }, 4000);
+  }
+
+  // Version History
+  document
+    .getElementById("showVersions")
+    .addEventListener("click", async () => {
+      try {
+        showLoading();
+        const res = await fetch(`/docx/versions?tempDir=uploads/${DOC_ID}`);
+
+        if (!res.ok) {
+          throw new Error(`Failed to fetch versions: ${res.status}`);
         }
+
+        const versions = await res.json();
+        const list = document.getElementById("versionList");
+        list.innerHTML = "";
+
+        if (versions.length === 0) {
+          list.innerHTML =
+            '<li class="text-gray-500 py-4 text-center">No versions found</li>';
+        } else {
+          versions.forEach((v) => {
+            const li = document.createElement("li");
+            li.className =
+              "p-4 border-b border-gray-200 hover:bg-gray-50 rounded-lg transition-colors";
+            li.innerHTML = `
+            <div class="flex justify-between items-start">
+              <div class="flex-1">
+                <div class="font-semibold text-gray-900">Version ${v.id}</div>
+                <div class="text-sm text-gray-600 mt-1">${new Date(
+                  v.timestamp
+                ).toLocaleString()}</div>
+                ${
+                  v.note
+                    ? `<div class="text-sm text-gray-700 mt-2 bg-gray-100 p-2 rounded">${v.note}</div>`
+                    : ""
+                }
+              </div>
+            </div>
+          `;
+            list.appendChild(li);
+          });
+        }
+
+        document.getElementById("versionsModal").classList.remove("hidden");
+      } catch (error) {
+        console.error("Error loading versions:", error);
+        showNotification("Failed to load versions", "error");
+      } finally {
+        hideLoading();
+      }
+    });
+
+  function closeVersions() {
+    document.getElementById("versionsModal").classList.add("hidden");
+  }
+
+  // Toggle Track Changes Preview - IMPROVED VERSION
+  document.getElementById("toggleTrack").addEventListener("click", async () => {
+    if (isProcessing) return;
+
+    try {
+      showLoading();
+      const editor = document.getElementById("editor");
+
+      if (!trackVisible) {
+        // Show diff preview - compare original with current
+        const currentHtml = editor.innerHTML;
+
+        console.log("Diff request details:", {
+          originalLength: originalHTML.length,
+          currentLength: currentHtml.length,
+          areDifferent: originalHTML !== currentHtml,
+          hasChanges: originalHTML !== currentHtml,
+        });
+
+        // If content is identical, show a message and return
+        if (originalHTML === currentHtml) {
+          showNotification(
+            "No changes detected. Please make some edits first to see the difference highlighting.",
+            "info"
+          );
+          hideLoading();
+          return;
+        }
+
+        const res = await fetch(`/docx/diff-preview/${DOC_ID}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            oldHtml: originalHTML,
+            newHtml: currentHtml,
+          }),
+        });
+
+        const data = await res.json();
+        console.log("Diff API response:", data);
+
+        if (!res.ok) {
+          const errorMsg = data.details || data.error || "Diff preview failed";
+          throw new Error(errorMsg);
+        }
+
+        if (data.success && data.diff) {
+          // Use the returned HTML with diff classes
+          editor.innerHTML = data.diff;
+          trackVisible = true;
+          document.getElementById("toggleTrack").textContent = "Hide Edits";
+          document
+            .getElementById("toggleTrack")
+            .classList.remove("bg-purple-600");
+          document.getElementById("toggleTrack").classList.add("bg-orange-600");
+          document.getElementById("diffIndicator").classList.remove("hidden");
+
+          // Check and report on diff elements
+          setTimeout(() => {
+            const redElements = editor.querySelectorAll(".diff-removed");
+            const greenElements = editor.querySelectorAll(".diff-added");
+            const totalChanges = redElements.length + greenElements.length;
+
+            console.log("Diff analysis:", {
+              deletions: redElements.length,
+              additions: greenElements.length,
+              totalChanges: totalChanges,
+            });
+
+            if (totalChanges > 0) {
+              showNotification(
+                `Found ${totalChanges} changes: ${redElements.length} deletions, ${greenElements.length} additions`,
+                "success"
+              );
+            } else {
+              showNotification(
+                "Changes detected but no visual highlighting applied. The changes might be in formatting or structure.",
+                "info"
+              );
+            }
+          }, 100);
+        } else {
+          throw new Error(data.error || "No diff data received from server");
+        }
+      } else {
+        // Restore to clean view
+        editor.innerHTML = currentCleanHTML;
+        trackVisible = false;
+        document.getElementById("toggleTrack").textContent = "Show Edits";
+        document
+          .getElementById("toggleTrack")
+          .classList.remove("bg-orange-600");
+        document.getElementById("toggleTrack").classList.add("bg-purple-600");
+        document.getElementById("diffIndicator").classList.add("hidden");
+        showNotification("Diff view disabled", "info");
+      }
+    } catch (error) {
+      console.error("Toggle track error:", error);
+      showNotification(error.message || "Failed to generate preview", "error");
+    } finally {
+      hideLoading();
     }
+  });
+
+  // Save Document - IMPROVED VERSION
+  document.getElementById("saveBtn").addEventListener("click", async () => {
+    if (isProcessing) return;
+
+    try {
+      showLoading();
+      const editor = document.getElementById("editor");
+
+      // Get the current clean HTML
+      let cleanHtml;
+      if (trackVisible) {
+        // In diff view, use the stored clean HTML
+        cleanHtml = currentCleanHTML;
+      } else {
+        // In normal view, use current editor content
+        cleanHtml = editor.innerHTML;
+        currentCleanHTML = cleanHtml;
+      }
+
+      console.log("Saving document:", {
+        htmlLength: cleanHtml.length,
+        inDiffView: trackVisible,
+      });
+
+      const res = await fetch(`/docx/save/${DOC_ID}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ html: cleanHtml }),
+      });
+
+      const data = await res.json();
+      console.log("Save response:", data);
+
+      if (!res.ok) {
+        throw new Error(data.details || data.error || "Save failed");
+      }
+
+      if (data.ok) {
+        const downloadLink = document.getElementById("dl");
+        downloadLink.href = data.download;
+        downloadLink.classList.remove("hidden");
+
+        // Update original HTML to current state for future diffs
+        originalHTML = cleanHtml;
+        currentCleanHTML = cleanHtml;
+
+        // Reset track view if active
+        if (trackVisible) {
+          editor.innerHTML = currentCleanHTML;
+          trackVisible = false;
+          document.getElementById("toggleTrack").textContent = "Show Edits";
+          document
+            .getElementById("toggleTrack")
+            .classList.remove("bg-orange-600");
+          document.getElementById("toggleTrack").classList.add("bg-purple-600");
+          document.getElementById("diffIndicator").classList.add("hidden");
+        }
+
+        showNotification(
+          data.message || "Document saved successfully with tracked changes!",
+          "success"
+        );
+      } else {
+        throw new Error(data.error || "Save operation failed");
+      }
+    } catch (error) {
+      console.error("Save error:", error);
+      showNotification(error.message || "Failed to save document", "error");
+    } finally {
+      hideLoading();
+    }
+  });
+
+  // Track current clean HTML as user edits (when not in diff view)
+  let saveTimeout;
+  document.getElementById("editor").addEventListener("input", () => {
+    if (!trackVisible) {
+      currentCleanHTML = document.getElementById("editor").innerHTML;
+
+      // Auto-save indicator
+      clearTimeout(saveTimeout);
+      document.title = document.title.replace(/(\s*•\s*Edited)?$/, " • Edited");
+      saveTimeout = setTimeout(() => {
+        document.title = document.title.replace(/\s*•\s*Edited$/, "");
+      }, 2000);
+    }
+  });
+
+  // Enhanced test function
+  function addTestContent() {
+    const editor = document.getElementById("editor");
+    const testContent = `
+      <div class="test-content-added">
+        <h3>Test Changes Added</h3>
+        <p>This is <strong>NEW TEST CONTENT</strong> added to demonstrate diff functionality.</p>
+        <p>You should see this text in <span style="color: #006600">green highlighting</span> when you click "Show Edits".</p>
+        <ul>
+          <li>New list item 1</li>
+          <li>New list item 2</li>
+          <li>New list item 3</li>
+        </ul>
+      </div>
+    `;
+    editor.innerHTML += testContent;
+    currentCleanHTML = editor.innerHTML;
+    showNotification(
+      "Test content added! Now click 'Show Edits' to see the diff highlighting.",
+      "info"
+    );
+  }
+
+  // Add test button
+  const testButton = document.createElement("button");
+  testButton.textContent = "Add Test Content";
+  testButton.className =
+    "bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 transition-colors";
+  testButton.title = "Add sample content to test diff functionality";
+  testButton.onclick = addTestContent;
+  document.querySelector(".flex.gap-4.mb-4").appendChild(testButton);
+
+  // Close modal when clicking outside
+  document.getElementById("versionsModal").addEventListener("click", (e) => {
+    if (e.target.id === "versionsModal") {
+      closeVersions();
+    }
+  });
+
+  // Escape key to close modal
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeVersions();
+    }
+
+    // Ctrl+S to save
+    if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+      e.preventDefault();
+      document.getElementById("saveBtn").click();
+    }
+  });
+
+  // Initialize
+  currentCleanHTML = originalHTML;
+
+  // Show welcome message
+  setTimeout(() => {
+    showNotification(
+      "Document loaded. Make edits and click 'Show Edits' to see changes highlighted.",
+      "info"
+    );
+  }, 1000);
 </script>
